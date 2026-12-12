@@ -1,0 +1,3 @@
+backend:
+  url: ${BACKEND_URL:http://localhost:9000}
+  request-timeout: ${BACKEND_REQUEST_TIMEOUT:3s}
