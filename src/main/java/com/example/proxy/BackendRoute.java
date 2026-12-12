@@ -30,6 +30,7 @@ public class BackendRoute extends RouteBuilder {
         http.setContentCompressionDisabled(true);
 
         onException(IOException.class)
+                .onWhen(header(Exchange.HTTP_METHOD).isEqualTo("GET"))
                 .maximumRedeliveries(1)
                 .onRedelivery(exchange -> log.infof("Retrying backend request to %s",
                         exchange.getMessage().getHeader(Exchange.HTTP_URI)))

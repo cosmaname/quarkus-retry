@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -30,6 +31,8 @@ import org.slf4j.LoggerFactory;
 class ProxyRouteTest {
     private static final int CALL_COUNT = 3;
     private static final Logger log = LoggerFactory.getLogger(ProxyRouteTest.class);
+    private static final AtomicInteger disconnectGetAttempts = new AtomicInteger();
+    private static final AtomicInteger disconnectPostAttempts = new AtomicInteger();
 
     @ConfigProperty(name = "backend.url")
     URI backend;
@@ -75,11 +78,23 @@ class ProxyRouteTest {
 
     @Test
     void returnsBadGatewayWhenBackendDisconnects() {
+        disconnectGetAttempts.set(0);
         for (int call = 1; call <= CALL_COUNT; call++) {
             log.info("call {}/{}: connecting to {} with GET /disconnect payload=<empty>", call, CALL_COUNT, backend);
             String result = given().when().get("/disconnect")
                     .then().statusCode(502).extract().asString();
             log.info("call {}/{}: received response from proxy status=502 payload={}", call, CALL_COUNT, result);
+            assertEquals(call * 2, disconnectGetAttempts.get());
+        }
+    }
+
+    @Test
+    void doesNotRetryPostWhenBackendDisconnects() {
+        disconnectPostAttempts.set(0);
+        for (int call = 1; call <= CALL_COUNT; call++) {
+            given().body("payload").when().post("/disconnect")
+                    .then().statusCode(502);
+            assertEquals(call, disconnectPostAttempts.get());
         }
     }
 
@@ -97,6 +112,11 @@ class ProxyRouteTest {
                 server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
                 server.createContext("/", exchange -> {
                     if (exchange.getRequestURI().getPath().equals("/disconnect")) {
+                        if (exchange.getRequestMethod().equals("GET")) {
+                            disconnectGetAttempts.incrementAndGet();
+                        } else if (exchange.getRequestMethod().equals("POST")) {
+                            disconnectPostAttempts.incrementAndGet();
+                        }
                         exchange.close();
                         return;
                     }
