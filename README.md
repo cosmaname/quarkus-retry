@@ -1,2 +1,21 @@
 # quarkus-retry
-pass-through with error handling
+
+A minimal Quarkus HTTP pass-through API. Every incoming path and HTTP method is
+forwarded to a configured backend, including the query string, request body, and
+end-to-end headers. The backend's status, response body, and end-to-end headers
+are returned to the caller. Connection-specific headers are not forwarded.
+Backend connection failures return HTTP 502.
+
+Requires Java 17+ and Maven. Start the backend separately, then run:
+
+```sh
+BACKEND_URL=http://localhost:9000 mvn quarkus:dev
+```
+
+The backend defaults to `http://localhost:9000` when `BACKEND_URL` is unset.
+For example, a request to `http://localhost:8080/items?q=one` is sent to
+`http://localhost:9000/items?q=one`. An optional path in `BACKEND_URL` is
+prepended to the incoming path. Requests and responses are buffered in memory;
+this skeleton is not intended for streaming large payloads or WebSockets.
+
+Run integration tests with `mvn test`.
